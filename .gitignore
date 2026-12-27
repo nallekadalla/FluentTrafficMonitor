@@ -1,0 +1,18 @@
+# Rust build artifacts
+/target/
+Cargo.lock.bak
+
+# Debug symbols & temp files
+*.pdb
+*.tmp
+*.bak
+*.log
+
+# Compiled portable binaries (published via GitHub Releases)
+*.exe
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
