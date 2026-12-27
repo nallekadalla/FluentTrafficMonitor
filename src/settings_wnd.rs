@@ -91,7 +91,7 @@ pub enum HitAction {
     ToggleCompactLabels,
     ToggleSessionTotal,
     ToggleTaskbar,
-    ToggleTaskbarCpuRam,
+    ToggleTaskbarNetOnly,
     SetTaskbarAlign(TaskbarAlign),
     ToggleShowWidget,
     ToggleShowTray,
@@ -313,7 +313,7 @@ impl SettingsPopup {
             (504, cfg.compact_labels),
             (505, cfg.show_session_total),
             (601, cfg.taskbar_enabled),
-            (602, cfg.taskbar_show_cpu_ram),
+            (602, cfg.taskbar_net_only),
         ];
         for (id, on) in targets {
             let goal = if on { 1.0 } else { 0.0 };
@@ -745,8 +745,14 @@ impl SettingsPopup {
             let bg = if auto_active { pal.accent_soft } else { pal.hover_bg };
             p.fill_rounded(10.0, y + 2.0, w - 20.0, rh - 4.0, 9.0, bg);
         }
+        let all_active = cfg.selected_adapter == ADAPTER_ALL;
         p.draw_text("Auto (Most Active)", 20.0, y + 5.0, w - 80.0, 20.0, FontRole::BodyMedium, pal.text_primary, TextAlign::Left);
-        p.draw_text(&format!("Active: {}", snap.active_adapter_name), 20.0, y + 23.0, w - 80.0, 16.0, FontRole::Micro, pal.text_secondary, TextAlign::Left);
+        let auto_sub = if all_active {
+            "Pick busiest active adapter".to_string()
+        } else {
+            format!("Active: {}", snap.active_adapter_name)
+        };
+        p.draw_text(&auto_sub, 20.0, y + 23.0, w - 80.0, 16.0, FontRole::Micro, pal.text_secondary, TextAlign::Left);
         if auto_active {
             p.draw_check(w - 28.0, y + rh * 0.5, 11.0, pal.accent);
         }
@@ -754,7 +760,6 @@ impl SettingsPopup {
         y += rh;
 
         // All Active row (physical NICs only when UP so VPN traffic is not double-counted)
-        let all_active = cfg.selected_adapter == ADAPTER_ALL;
         let all_id = 301u32;
         if self.hover_id == Some(all_id) || all_active {
             let bg = if all_active { pal.accent_soft } else { pal.hover_bg };
@@ -911,7 +916,7 @@ impl SettingsPopup {
     ) {
         self.draw_switch_row(p, w, y, 601, "Embed in Taskbar", "Win11", self.switch_val(601, cfg.taskbar_enabled), pal, zones, HitAction::ToggleTaskbar);
         y += 42.0;
-        self.draw_switch_row(p, w, y, 602, "Taskbar CPU & RAM", "", self.switch_val(602, cfg.taskbar_show_cpu_ram), pal, zones, HitAction::ToggleTaskbarCpuRam);
+        self.draw_switch_row(p, w, y, 602, "Net Only in Taskbar", "", self.switch_val(602, cfg.taskbar_net_only), pal, zones, HitAction::ToggleTaskbarNetOnly);
         y += 42.0;
 
         p.draw_text("Taskbar Position", 18.0, y + 2.0, 140.0, 16.0, FontRole::Micro, pal.text_tertiary, TextAlign::Left);

@@ -102,7 +102,18 @@ impl WidgetView {
                 (228.0, 38.0 + total_row_h + spark_h + footer_h + 10.0)
             }
             LayoutMode::Graph => {
-                (304.0, 134.0)
+                let chip_count = [
+                    cfg.show_cpu,
+                    cfg.show_cpu_freq,
+                    cfg.show_ram,
+                    cfg.show_gpu,
+                    cfg.show_disk,
+                ]
+                .iter()
+                .filter(|&&v| v)
+                .count();
+                let w = if chip_count >= 5 { 370.0 } else { 304.0 };
+                (w, 134.0)
             }
         }
     }
@@ -497,11 +508,14 @@ impl WidgetView {
             TextAlign::Left,
         );
 
-        // Bottom metric chips (respecting Display Items toggles)
+        // Bottom metric chips (respecting all Display Items toggles including FRQ)
         let cy = h - 32.0;
         let mut chips: Vec<(&str, String, crate::theme::Rgba)> = Vec::new();
         if cfg.show_cpu {
             chips.push(("CPU", format!("{:.0}%", snap.cpu_percent), pal.cpu_color));
+        }
+        if cfg.show_cpu_freq {
+            chips.push(("FRQ", format!("{:.1}G", snap.cpu_freq_ghz), pal.cpu_color));
         }
         if cfg.show_ram {
             chips.push(("RAM", format!("{:.0}%", snap.ram_percent), pal.ram_color));
@@ -512,9 +526,6 @@ impl WidgetView {
         if cfg.show_disk {
             chips.push(("DSK", if snap.disk_available { format!("{:.0}%", snap.disk_percent) } else { "-".into() }, pal.disk_color));
         }
-        if chips.is_empty() && cfg.show_cpu_freq {
-            chips.push(("FRQ", format!("{:.1}G", snap.cpu_freq_ghz), pal.cpu_color));
-        }
         if !chips.is_empty() {
             let n = chips.len() as f32;
             let gap = 6.0;
@@ -522,8 +533,8 @@ impl WidgetView {
             for (i, (lbl, val, col)) in chips.iter().enumerate() {
                 let cx = gx + i as f32 * (cw + gap);
                 p.fill_rounded(cx, cy, cw, 22.0, 6.0, pal.surface_elevated);
-                p.draw_text(lbl, cx + 6.0, cy, 24.0, 22.0, FontRole::Micro, *col, TextAlign::Left);
-                p.draw_text(val, cx + 30.0, cy, cw - 35.0, 22.0, FontRole::CaptionBold, pal.text_primary, TextAlign::Right);
+                p.draw_text(lbl, cx + 5.0, cy, 23.0, 22.0, FontRole::Micro, *col, TextAlign::Left);
+                p.draw_text(val, cx + 28.0, cy, cw - 33.0, 22.0, FontRole::CaptionBold, pal.text_primary, TextAlign::Right);
             }
         }
     }

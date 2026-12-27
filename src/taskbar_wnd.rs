@@ -24,6 +24,82 @@ fn wide_null(s: &str) -> Vec<u16> {
     OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
 }
 
+const TB_PAD_X: f32 = 6.0;
+const TB_NET_W: f32 = 84.0;
+const TB_COL_W: f32 = 64.0;
+const TB_SEP_GAP: f32 = 9.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskbarMetric {
+    Cpu,
+    Ram,
+    CpuFreq,
+    Gpu,
+    Disk,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaskbarLayout {
+    pub show_net: bool,
+    pub extras: Vec<TaskbarMetric>,
+    pub extra_cols: usize,
+    pub net_w: f32,
+    pub col_w: f32,
+    pub sep_gap: f32,
+    pub logical_w: f32,
+}
+
+/// Computes taskbar overlay columns and logical width from Display Items flags.
+/// Both `reposition()` and `render()` share this helper so width and draw math never drift.
+pub fn compute_taskbar_layout(cfg: &AppConfig) -> TaskbarLayout {
+    let mut show_net = if cfg.taskbar_net_only {
+        true
+    } else {
+        cfg.show_net
+    };
+    let mut extras = Vec::with_capacity(5);
+    if !cfg.taskbar_net_only {
+        if cfg.show_cpu {
+            extras.push(TaskbarMetric::Cpu);
+        }
+        if cfg.show_ram {
+            extras.push(TaskbarMetric::Ram);
+        }
+        if cfg.show_cpu_freq {
+            extras.push(TaskbarMetric::CpuFreq);
+        }
+        if cfg.show_gpu {
+            extras.push(TaskbarMetric::Gpu);
+        }
+        if cfg.show_disk {
+            extras.push(TaskbarMetric::Disk);
+        }
+    }
+    if !show_net && extras.is_empty() {
+        // Never collapse to a 0-width overlay if all 6 Display Items are toggled off.
+        show_net = true;
+    }
+
+    let extra_cols = (extras.len() + 1) / 2;
+    let logical_w = if show_net && extra_cols == 0 {
+        TB_PAD_X + TB_NET_W + TB_PAD_X
+    } else if show_net {
+        TB_PAD_X + TB_NET_W + extra_cols as f32 * (TB_SEP_GAP + TB_COL_W) + TB_PAD_X
+    } else {
+        TB_PAD_X + extra_cols as f32 * TB_COL_W + (extra_cols - 1) as f32 * TB_SEP_GAP + TB_PAD_X
+    };
+
+    TaskbarLayout {
+        show_net,
+        extras,
+        extra_cols,
+        net_w: TB_NET_W,
+        col_w: TB_COL_W,
+        sep_gap: TB_SEP_GAP,
+        logical_w,
+    }
+}
+
 pub struct TaskbarOverlay {
     pub hwnd: HWND,
     dc_rt: Option<ID2D1DCRenderTarget>,
@@ -157,7 +233,8 @@ impl TaskbarOverlay {
                 tb_w / 2 - 120
             };
 
-            let w_logical = if cfg.taskbar_show_cpu_ram { 166.0 } else { 94.0 };
+            let layout = compute_taskbar_layout(cfg);
+            let w_logical = layout.logical_w;
             let w = (w_logical * dpi_scale).round() as i32;
             let h = (tb_h - (6.0 * dpi_scale).round() as i32).clamp(28, tb_h);
 
@@ -291,27 +368,81 @@ impl TaskbarOverlay {
                     }
 
                     let row_h = lh * 0.5;
-                    let up_s = cfg.format_speed(snap.up_bps);
-                    let dn_s = cfg.format_speed(snap.down_bps);
+                    let layout = compute_taskbar_layout(cfg);
+                    let mut x = TB_PAD_X;
 
-                    let net_w = if cfg.taskbar_show_cpu_ram { 86.0 } else { lw - 4.0 };
-                    p.draw_up_arrow(11.0, row_h * 0.5 + 1.0, 7.5, pal.up_color);
-                    p.draw_text(&up_s, 18.0, 1.0, net_w - 20.0, row_h - 1.0, FontRole::Taskbar, pal.text_primary, TextAlign::Right);
+                    if layout.show_net {
+                        let up_s = cfg.format_speed(snap.up_bps);
+                        let dn_s = cfg.format_speed(snap.down_bps);
 
-                    p.draw_down_arrow(11.0, row_h * 1.5 - 1.0, 7.5, pal.down_color);
-                    p.draw_text(&dn_s, 18.0, row_h - 1.0, net_w - 20.0, row_h - 1.0, FontRole::Taskbar, pal.text_primary, TextAlign::Right);
+                        p.draw_up_arrow(x + 5.0, row_h * 0.5 + 1.0, 7.5, pal.up_color);
+                        p.draw_text(
+                            &up_s,
+                            x + 12.0,
+                            1.0,
+                            layout.net_w - 13.0,
+                            row_h - 1.0,
+                            FontRole::Taskbar,
+                            pal.text_primary,
+                            TextAlign::Right,
+                        );
 
-                    if cfg.taskbar_show_cpu_ram {
-                        let sep_x = net_w + 4.0;
-                        p.line(sep_x, 6.0, sep_x, lh - 6.0, pal.separator, 1.0);
+                        p.draw_down_arrow(x + 5.0, row_h * 1.5 - 1.0, 7.5, pal.down_color);
+                        p.draw_text(
+                            &dn_s,
+                            x + 12.0,
+                            row_h - 1.0,
+                            layout.net_w - 13.0,
+                            row_h - 1.0,
+                            FontRole::Taskbar,
+                            pal.text_primary,
+                            TextAlign::Right,
+                        );
+                        x += layout.net_w;
+                    }
 
-                        let rx = sep_x + 7.0;
-                        let rw = lw - rx - 6.0;
-                        p.draw_text("CPU", rx, 1.0, 26.0, row_h - 1.0, FontRole::TaskbarSmall, pal.cpu_color, TextAlign::Left);
-                        p.draw_text(&format!("{:.0}%", snap.cpu_percent), rx + 27.0, 1.0, rw - 27.0, row_h - 1.0, FontRole::Taskbar, pal.text_primary, TextAlign::Right);
+                    let draw_metric_row = |m: TaskbarMetric, cx: f32, ry: f32| {
+                        let (lbl, col, val) = match m {
+                            TaskbarMetric::Cpu => ("CPU", pal.cpu_color, format!("{:.0}%", snap.cpu_percent)),
+                            TaskbarMetric::Ram => ("RAM", pal.ram_color, format!("{:.0}%", snap.ram_percent)),
+                            TaskbarMetric::CpuFreq => ("FRQ", pal.cpu_color, format!("{:.1}G", snap.cpu_freq_ghz)),
+                            TaskbarMetric::Gpu => (
+                                "GPU",
+                                pal.gpu_color,
+                                if snap.gpu_available {
+                                    format!("{:.0}%", snap.gpu_percent)
+                                } else {
+                                    "-".into()
+                                },
+                            ),
+                            TaskbarMetric::Disk => (
+                                "DSK",
+                                pal.disk_color,
+                                if snap.disk_available {
+                                    format!("{:.0}%", snap.disk_percent)
+                                } else {
+                                    "-".into()
+                                },
+                            ),
+                        };
+                        p.draw_text(lbl, cx, ry, 24.0, row_h - 1.0, FontRole::TaskbarSmall, col, TextAlign::Left);
+                        p.draw_text(&val, cx + 25.0, ry, layout.col_w - 25.0, row_h - 1.0, FontRole::Taskbar, pal.text_primary, TextAlign::Right);
+                    };
 
-                        p.draw_text("RAM", rx, row_h - 1.0, 26.0, row_h - 1.0, FontRole::TaskbarSmall, pal.ram_color, TextAlign::Left);
-                        p.draw_text(&format!("{:.0}%", snap.ram_percent), rx + 27.0, row_h - 1.0, rw - 27.0, row_h - 1.0, FontRole::Taskbar, pal.text_primary, TextAlign::Right);
+                    for (col_idx, chunk) in layout.extras.chunks(2).enumerate() {
+                        if layout.show_net || col_idx > 0 {
+                            let sep_x = x + layout.sep_gap * 0.5;
+                            p.line(sep_x, 6.0, sep_x, lh - 6.0, pal.separator, 1.0);
+                            x += layout.sep_gap;
+                        }
+                        if chunk.len() == 1 {
+                            let cy = (lh - (row_h - 1.0)) * 0.5;
+                            draw_metric_row(chunk[0], x, cy);
+                        } else {
+                            draw_metric_row(chunk[0], x, 1.0);
+                            draw_metric_row(chunk[1], x, row_h - 1.0);
+                        }
+                        x += layout.col_w;
                     }
 
                     if dc_rt.EndDraw(None, None).is_err() {
@@ -380,5 +511,75 @@ fn read_adv_dword(name: &str) -> Option<u32> {
         .is_ok();
         let _ = RegCloseKey(hkey);
         if ok { Some(val) } else { None }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg_with(net: bool, cpu: bool, freq: bool, ram: bool, gpu: bool, disk: bool, net_only: bool) -> AppConfig {
+        AppConfig {
+            show_net: net,
+            show_cpu: cpu,
+            show_cpu_freq: freq,
+            show_ram: ram,
+            show_gpu: gpu,
+            show_disk: disk,
+            taskbar_net_only: net_only,
+            ..AppConfig::default()
+        }
+    }
+
+    #[test]
+    fn taskbar_layout_all_six_items_packs_three_columns() {
+        let l = compute_taskbar_layout(&cfg_with(true, true, true, true, true, true, false));
+        assert!(l.show_net);
+        assert_eq!(
+            l.extras,
+            vec![
+                TaskbarMetric::Cpu,
+                TaskbarMetric::Ram,
+                TaskbarMetric::CpuFreq,
+                TaskbarMetric::Gpu,
+                TaskbarMetric::Disk,
+            ]
+        );
+        assert_eq!(l.extra_cols, 3);
+        assert_eq!(l.logical_w, 315.0);
+    }
+
+    #[test]
+    fn taskbar_layout_net_only_override_and_zero_fallback() {
+        let net_only = compute_taskbar_layout(&cfg_with(true, true, true, true, true, true, true));
+        assert!(net_only.show_net);
+        assert!(net_only.extras.is_empty());
+        assert_eq!(net_only.extra_cols, 0);
+        assert_eq!(net_only.logical_w, 96.0);
+
+        let all_off = compute_taskbar_layout(&cfg_with(false, false, false, false, false, false, false));
+        assert!(all_off.show_net);
+        assert_eq!(all_off.logical_w, 96.0);
+    }
+
+    #[test]
+    fn taskbar_layout_subset_and_no_net_widths() {
+        let net_cpu_ram = compute_taskbar_layout(&cfg_with(true, true, false, true, false, false, false));
+        assert_eq!(net_cpu_ram.extra_cols, 1);
+        assert_eq!(net_cpu_ram.logical_w, 169.0);
+
+        let net_three = compute_taskbar_layout(&cfg_with(true, true, true, true, false, false, false));
+        assert_eq!(net_three.extra_cols, 2);
+        assert_eq!(net_three.logical_w, 242.0);
+
+        let extras_only = compute_taskbar_layout(&cfg_with(false, true, false, false, true, false, false));
+        assert!(!extras_only.show_net);
+        assert_eq!(extras_only.extra_cols, 1);
+        assert_eq!(extras_only.logical_w, 76.0);
+
+        let extras_two_cols = compute_taskbar_layout(&cfg_with(false, true, true, true, true, false, false));
+        assert!(!extras_two_cols.show_net);
+        assert_eq!(extras_two_cols.extra_cols, 2);
+        assert_eq!(extras_two_cols.logical_w, 149.0);
     }
 }

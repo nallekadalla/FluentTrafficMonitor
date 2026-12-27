@@ -150,6 +150,17 @@ impl AppState {
         }
     }
 
+    fn on_display_items_changed(&mut self) {
+        self.cfg.save();
+        let dpi_w = Self::dpi_scale_of(self.widget.hwnd);
+        self.widget.sync_window_props(&self.cfg, self.is_dark, dpi_w);
+        if self.cfg.taskbar_enabled {
+            let dpi_t = self.taskbar.dpi_scale(dpi_w);
+            self.taskbar.reposition(true, &self.cfg, dpi_t);
+        }
+        self.ensure_anim_timer();
+    }
+
     fn restart_monitor_timer(&self) {
         unsafe {
             let _ = KillTimer(self.widget.hwnd, TIMER_MONITOR);
@@ -318,48 +329,31 @@ impl AppState {
             }
             HitAction::ToggleShowNet => {
                 self.cfg.show_net = !self.cfg.show_net;
-                self.cfg.save();
-                let dpi = Self::dpi_scale_of(self.widget.hwnd);
-                self.widget.sync_window_props(&self.cfg, self.is_dark, dpi);
-                self.ensure_anim_timer();
+                self.on_display_items_changed();
             }
             HitAction::ToggleShowCpu => {
                 self.cfg.show_cpu = !self.cfg.show_cpu;
-                self.cfg.save();
-                let dpi = Self::dpi_scale_of(self.widget.hwnd);
-                self.widget.sync_window_props(&self.cfg, self.is_dark, dpi);
-                self.ensure_anim_timer();
+                self.on_display_items_changed();
             }
             HitAction::ToggleShowCpuFreq => {
                 self.cfg.show_cpu_freq = !self.cfg.show_cpu_freq;
-                self.cfg.save();
-                let dpi = Self::dpi_scale_of(self.widget.hwnd);
-                self.widget.sync_window_props(&self.cfg, self.is_dark, dpi);
-                self.ensure_anim_timer();
+                self.on_display_items_changed();
             }
             HitAction::ToggleShowRam => {
                 self.cfg.show_ram = !self.cfg.show_ram;
-                self.cfg.save();
-                let dpi = Self::dpi_scale_of(self.widget.hwnd);
-                self.widget.sync_window_props(&self.cfg, self.is_dark, dpi);
-                self.ensure_anim_timer();
+                self.on_display_items_changed();
             }
             HitAction::ToggleShowGpu => {
                 self.cfg.show_gpu = !self.cfg.show_gpu;
-                self.cfg.save();
                 if self.cfg.show_gpu {
-                    let _ = self.monitor.sample(&self.cfg.selected_adapter, true);
+                    let (du, dd) = self.monitor.sample(&self.cfg.selected_adapter, true);
+                    self.history.add_delta(du, dd);
                 }
-                let dpi = Self::dpi_scale_of(self.widget.hwnd);
-                self.widget.sync_window_props(&self.cfg, self.is_dark, dpi);
-                self.ensure_anim_timer();
+                self.on_display_items_changed();
             }
             HitAction::ToggleShowDisk => {
                 self.cfg.show_disk = !self.cfg.show_disk;
-                self.cfg.save();
-                let dpi = Self::dpi_scale_of(self.widget.hwnd);
-                self.widget.sync_window_props(&self.cfg, self.is_dark, dpi);
-                self.ensure_anim_timer();
+                self.on_display_items_changed();
             }
             HitAction::SetSpeedUnit(u) => {
                 self.cfg.speed_unit = u;
@@ -397,8 +391,8 @@ impl AppState {
                     self.ensure_anim_timer();
                 }
             }
-            HitAction::ToggleTaskbarCpuRam => {
-                self.cfg.taskbar_show_cpu_ram = !self.cfg.taskbar_show_cpu_ram;
+            HitAction::ToggleTaskbarNetOnly => {
+                self.cfg.taskbar_net_only = !self.cfg.taskbar_net_only;
                 self.cfg.save();
                 let dpi = Self::dpi_scale_of(self.widget.hwnd);
                 self.taskbar.reposition(true, &self.cfg, dpi);
