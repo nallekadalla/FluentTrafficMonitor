@@ -58,6 +58,9 @@ The standalone executable will be generated at:
 target\x86_64-pc-windows-msvc\release\FluentTrafficMonitor.exe
 ```
 
+## Acknowledgements
+
+This project is a pure-Rust, Fluent UI rebuild inspired by and referencing the source code of [TrafficMonitor](https://github.com/zhongyang219/TrafficMonitor) by [zhongyang219](https://github.com/zhongyang219) (Windows network, PDH hardware monitoring, and taskbar integration concepts).
 ## License
 
 MIT License — see [LICENSE](LICENSE).
