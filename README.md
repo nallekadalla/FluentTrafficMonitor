@@ -11,6 +11,30 @@ An ultra-lightweight Windows 11 Fluent glass system & network traffic monitor wr
 - **Network & System Metrics** — Live upload/download speeds (auto or per-adapter), `B/s` or `bps` units, Auto/KB/MB precision, compact labels, CPU, CPU frequency, RAM, GPU, and Disk usage.
 - **Traffic History** — Daily upload/download totals persisted in `history.json`, plus configurable refresh rate (500 / 1000 / 2000 ms), always-on-top, lock position, click-through, and launch at startup.
 
+## Screenshots
+
+### Floating Widgets & Taskbar Overlay
+
+| Dark Pill Bar | Light Pill Bar |
+| :---: | :---: |
+| ![Dark Pill Bar](screenshots/widget-pill-dark.png) | ![Light Pill Bar](screenshots/widget-pill-light.png) |
+
+| Card Layout | Graph Layout |
+| :---: | :---: |
+| ![Card Layout](screenshots/widget-card-dark.png) | ![Graph Layout](screenshots/widget-graph-dark.png) |
+
+![Windows 11 Taskbar Overlay](screenshots/taskbar-overlay-dark.png)
+
+### Settings & System Info
+
+| Dark Settings | Light Settings | Appearance |
+| :---: | :---: | :---: |
+| ![Dark Settings](screenshots/settings-root-dark.png) | ![Light Settings](screenshots/settings-root-light.png) | ![Appearance](screenshots/settings-appearance-dark.png) |
+
+| Network Adapter | Traffic History | System Info |
+| :---: | :---: | :---: |
+| ![Network Adapter](screenshots/settings-adapters-dark.png) | ![Traffic History](screenshots/settings-history-dark.png) | ![System Info](screenshots/settings-system-info-dark.png) |
+
 ## Download & Usage
 
 1. Download `FluentTrafficMonitor-Portable.exe` from the [Releases](https://github.com/nallekadalla/FluentTrafficMonitor/releases) page.
