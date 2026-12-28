@@ -64,3 +64,7 @@ This project is a pure-Rust, Fluent UI rebuild inspired by and referencing the s
 ## License
 
 MIT License — see [LICENSE](LICENSE).
+
+## AI-Assisted Development
+
+This project was built, refined, and documented with AI assistance (Google Antigravity / Gemini), guided by human direction, testing, and curation.
